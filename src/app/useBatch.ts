@@ -11,7 +11,7 @@ export interface Job {
   error?: string;
 }
 export interface Settings {
-  lutUrl: string;
+  lutText: string | null;
   codec: Codec;
   bitrateMbps: number;
 }
@@ -64,7 +64,8 @@ export function useBatch(settings: Settings) {
 
   // Sequential queue: run the next queued job whenever nothing is active.
   useEffect(() => {
-    if (active.current) return;
+    if (active.current || !settings.lutText) return;
+    const lutText = settings.lutText;
     const next = jobs.find((j) => j.status === "queued");
     if (!next) return;
     active.current = { id: next.id, cancel: () => {} };
@@ -75,7 +76,6 @@ export function useBatch(settings: Settings) {
         ?.request("screen")
         .catch(() => null);
       try {
-        const lutText = await (await fetch(settings.lutUrl)).text();
         const h = engine.current!.process(
           next.file,
           {

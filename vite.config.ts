@@ -11,7 +11,7 @@ export default defineConfig({
     basicSsl(),
     VitePWA({
       registerType: "autoUpdate",
-      workbox: { globPatterns: ["**/*.{js,css,html,svg,cube}"] },
+      workbox: { globPatterns: ["**/*.{js,css,html,svg}"] },
       manifest: {
         name: "D-Log M Batch",
         short_name: "DLogM",
@@ -33,4 +33,5 @@ export default defineConfig({
     }),
   ],
   worker: { format: "es" },
+  base: process.env.BASE_PATH ?? "/",
 });

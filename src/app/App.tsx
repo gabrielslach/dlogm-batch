@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
-import { Button, buttonStyles } from "./Button";
-import { LUTS } from "./config";
-import { saveVideo, saveVideos } from "./save";
+import { useEffect, useRef, useState } from "react";
+import { Button } from "./Button";
+import { saveVideos } from "./save";
 import { useThumbnail } from "./useThumbnail";
-import { useBatch, type Job, type Settings } from "./useBatch";
+import { useBatch, type Job } from "./useBatch";
+import { useLuts } from "./useLuts";
+import type { Codec } from "../engine";
 
 function envProblem(): string | null {
   if (!window.isSecureContext)
@@ -49,18 +50,27 @@ const TrashIcon = () => (
     <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
   </svg>
 );
+const PlusIcon = () => (
+  <svg {...iconProps}>
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
 
 function JobCard({
   job,
   selected,
+  exported,
   onToggle,
+  onSave,
   onCancel,
   onRemove,
   onRetry,
 }: {
   job: Job;
   selected: boolean;
+  exported: boolean;
   onToggle(): void;
+  onSave(): void;
   onCancel(): void;
   onRemove(): void;
   onRetry(): void;
@@ -86,7 +96,9 @@ function JobCard({
         >
           {job.status === "processing"
             ? `${Math.round(job.progress * 100)}%`
-            : job.status}
+            : job.status === "done" && exported
+              ? "exported"
+              : job.status}
         </span>
       </div>
 
@@ -112,7 +124,7 @@ function JobCard({
               size="icon"
               aria-label="Save video"
               title="Save"
-              onClick={() => saveVideo(job.result!, outName(job.file))}
+              onClick={onSave}
             >
               <DownloadIcon />
             </Button>
@@ -143,13 +155,38 @@ function JobCard({
 }
 
 export default function App() {
-  const [settings, setSettings] = useState<Settings>({
-    lutUrl: LUTS[0].url,
-    codec: "avc",
-    bitrateMbps: 50,
+  const luts = useLuts();
+  const [codec, setCodec] = useState<Codec>("avc");
+  const [bitrateMbps, setBitrateMbps] = useState(50);
+  const { jobs, codecs, add, remove, cancel, retry } = useBatch({
+    lutText: luts.active?.text ?? null,
+    codec,
+    bitrateMbps,
   });
-  const { jobs, codecs, add, remove, cancel, retry } = useBatch(settings);
+  const lutInput = useRef<HTMLInputElement>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [exportedIds, setExportedIds] = useState<Set<string>>(new Set());
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 4000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const save = async (list: Job[]) => {
+    const result = await saveVideos(
+      list.map((j) => ({ blob: j.result!, name: outName(j.file) })),
+    );
+    if (result === "cancelled") return;
+    setExportedIds((s) => new Set([...s, ...list.map((j) => j.id)]));
+    const n = list.length;
+    setToast(
+      result === "shared"
+        ? `Exported ${n} video${n > 1 ? "s" : ""}. Check Photos or Files.`
+        : `Started ${n} download${n > 1 ? "s" : ""}. Check your downloads.`,
+    );
+  };
   const problem = envProblem();
   const input = useRef<HTMLInputElement>(null);
 
@@ -201,22 +238,59 @@ export default function App() {
       />
 
       <section className="my-4 grid gap-3">
-        <label className={field}>
+        <div className={field}>
           LUT
-          <select
-            className={control}
-            value={settings.lutUrl}
-            onChange={(e) =>
-              setSettings({ ...settings, lutUrl: e.target.value })
-            }
-          >
-            {LUTS.map((l) => (
-              <option key={l.id} value={l.url}>
-                {l.label}
-              </option>
-            ))}
-          </select>
-        </label>
+          {luts.luts.length > 0 ? (
+            <div className="flex gap-2">
+              <select
+                className={`${control} min-w-0 flex-1`}
+                value={luts.active?.id}
+                onChange={(e) => luts.select(e.target.value)}
+              >
+                {luts.luts.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+              <Button
+                size="icon"
+                aria-label="Add LUT"
+                title="Add LUT"
+                onClick={() => lutInput.current?.click()}
+              >
+                <PlusIcon />
+              </Button>
+              <Button
+                variant="danger"
+                size="icon"
+                aria-label="Delete LUT"
+                title="Delete LUT"
+                onClick={() => luts.active && luts.remove(luts.active.id)}
+              >
+                <TrashIcon />
+              </Button>
+            </div>
+          ) : (
+            <Button onClick={() => lutInput.current?.click()}>
+              Add a .cube LUT
+            </Button>
+          )}
+          {luts.error && <span className="text-danger">{luts.error}</span>}
+          {!luts.active && (
+            <span>Clips wait in the queue until you add a LUT.</span>
+          )}
+          <input
+            ref={lutInput}
+            type="file"
+            multiple
+            hidden
+            onChange={(e) => {
+              luts.add([...(e.target.files ?? [])]);
+              e.target.value = "";
+            }}
+          />
+        </div>
 
         <details className="group">
           <summary className="inline-flex min-h-11 w-fit cursor-pointer list-none items-center justify-start gap-1.5 text-sm font-semibold text-accent select-none active:opacity-60 [&::-webkit-details-marker]:hidden">
@@ -239,33 +313,20 @@ export default function App() {
               Codec
               <select
                 className={control}
-                value={settings.codec}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    codec: e.target.value as Settings["codec"],
-                  })
-                }
-              >
-                {codecs.map((c) => (
-                  <option key={c} value={c}>
-                    {c === "avc" ? "H.264" : "H.265"}
-                  </option>
-                ))}
-              </select>
+                value={codec}
+                onChange={(e) => setCodec(e.target.value as Codec)}
+              ></select>
             </label>
             <label className={field}>
-              Bitrate: {settings.bitrateMbps} Mbps
+              Bitrate: {bitrateMbps} Mbps
               <input
                 type="range"
                 min={10}
                 max={150}
                 step={5}
-                value={settings.bitrateMbps}
+                value={bitrateMbps}
                 className="accent-accent"
-                onChange={(e) =>
-                  setSettings({ ...settings, bitrateMbps: +e.target.value })
-                }
+                onChange={(e) => setBitrateMbps(+e.target.value)}
               />
             </label>
           </div>
@@ -286,11 +347,7 @@ export default function App() {
           <Button
             variant="primary"
             disabled={picked.length === 0}
-            onClick={() =>
-              saveVideos(
-                picked.map((j) => ({ blob: j.result!, name: outName(j.file) })),
-              )
-            }
+            onClick={() => save(picked)}
           >
             Save {picked.length || ""} selected
           </Button>
@@ -308,13 +365,23 @@ export default function App() {
               key={j.id}
               job={j}
               selected={selected.has(j.id)}
+              exported={exportedIds.has(j.id)}
               onToggle={() => toggle(j.id)}
+              onSave={() => save([j])}
               onCancel={() => cancel(j.id)}
               onRemove={() => remove(j.id)}
               onRetry={() => retry(j.id)}
             />
           ))}
         </ul>
+      )}
+      {toast && (
+        <div
+          role="status"
+          className="fixed inset-x-4 bottom-[max(20px,env(safe-area-inset-bottom))] mx-auto max-w-sm rounded-xl bg-ink px-4 py-3 text-center text-white shadow-lg"
+        >
+          {toast}
+        </div>
       )}
     </main>
   );
