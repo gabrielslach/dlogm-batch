@@ -1,18 +1,31 @@
-/** Prefer the share sheet on mobile (lets iOS/Android save to Photos); fall back to a download. */
-export async function saveVideo(blob: Blob, name: string) {
-  const file = new File([blob], name, { type: "video/mp4" });
-  if (navigator.canShare?.({ files: [file] })) {
+export interface SaveItem {
+  blob: Blob;
+  name: string;
+}
+
+/** One share sheet for all files on mobile; sequential downloads as a fallback. */
+export async function saveVideos(items: SaveItem[]) {
+  const files = items.map(
+    (i) => new File([i.blob], i.name, { type: "video/mp4" }),
+  );
+  if (navigator.canShare?.({ files })) {
     try {
-      await navigator.share({ files: [file] });
+      await navigator.share({ files });
       return;
     } catch (e) {
       if ((e as Error).name === "AbortError") return;
     }
   }
-  const url = URL.createObjectURL(blob);
-  Object.assign(document.createElement("a"), {
-    href: url,
-    download: name,
-  }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  for (const f of files) {
+    const url = URL.createObjectURL(f);
+    Object.assign(document.createElement("a"), {
+      href: url,
+      download: f.name,
+    }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    await new Promise((r) => setTimeout(r, 400));
+  }
 }
+
+export const saveVideo = (blob: Blob, name: string) =>
+  saveVideos([{ blob, name }]);

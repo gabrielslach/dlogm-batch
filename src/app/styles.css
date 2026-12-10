@@ -161,3 +161,105 @@ select {
   border-radius: 10px;
   margin: 0 0 12px;
 }
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+}
+.selectall {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+}
+.check {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+  flex: none;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.job-head {
+  justify-content: flex-start;
+}
+.job-head .meta {
+  margin-left: auto;
+}
+.grid {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+}
+.card {
+  background: var(--panel);
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.thumb {
+  position: relative;
+  aspect-ratio: 16/9;
+  background: #9aa5aa center/cover no-repeat;
+}
+.card .bar {
+  margin: 0;
+  border-radius: 0;
+  height: 4px;
+}
+.card-body {
+  padding: 10px;
+  display: grid;
+  gap: 4px;
+}
+.card-body .actions {
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+.card-body button {
+  min-height: 40px;
+  padding: 0 10px;
+}
+.pick {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+}
+.badge {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(27, 36, 40, 0.78);
+  color: #fff;
+  font-size: 0.8rem;
+}
+.badge.done {
+  background: var(--accent);
+}
+.badge.error {
+  background: var(--err);
+}
+.advanced summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--mute);
+  font-size: 0.9rem;
+}
+.advanced-body {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 4px;
+}
