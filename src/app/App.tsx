@@ -175,16 +175,20 @@ export default function App() {
   }, [toast]);
 
   const save = async (list: Job[]) => {
-    const result = await saveVideos(
+    const { result, saved } = await saveVideos(
       list.map((j) => ({ blob: j.result!, name: outName(j.file) })),
     );
     if (result === "cancelled") return;
-    setExportedIds((s) => new Set([...s, ...list.map((j) => j.id)]));
-    const n = list.length;
+    const sent = list.slice(0, saved);
+    const left = list.slice(saved);
+    setExportedIds((s) => new Set([...s, ...sent.map((j) => j.id)]));
+    setSelected(new Set(left.map((j) => j.id))); // the rest stay selected for the next tap
     setToast(
-      result === "shared"
-        ? `Exported ${n} video${n > 1 ? "s" : ""}. Check Photos or Files.`
-        : `Started ${n} download${n > 1 ? "s" : ""}. Check your downloads.`,
+      left.length
+        ? `Exported ${saved}. ${left.length} left: tap Save again.`
+        : result === "shared"
+          ? `Exported ${saved} video${saved > 1 ? "s" : ""}. Check Photos or Files.`
+          : `Started ${saved} download${saved > 1 ? "s" : ""}. Check your downloads.`,
     );
   };
   const problem = envProblem();
@@ -192,6 +196,7 @@ export default function App() {
 
   const done = jobs.filter((j) => j.status === "done");
   const picked = done.filter((j) => selected.has(j.id));
+  const exportedDone = done.filter((j) => exportedIds.has(j.id));
   const allPicked = done.length > 0 && picked.length === done.length;
 
   const toggle = (id: string) =>
@@ -344,13 +349,23 @@ export default function App() {
             />
             Select all finished
           </label>
-          <Button
-            variant="primary"
-            disabled={picked.length === 0}
-            onClick={() => save(picked)}
-          >
-            Save {picked.length || ""} selected
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              variant="primary"
+              disabled={picked.length === 0}
+              onClick={() => save(picked)}
+            >
+              Save {picked.length || ""} selected
+            </Button>
+            {exportedDone.length > 0 && (
+              <Button
+                variant="danger"
+                onClick={() => exportedDone.forEach((j) => remove(j.id))}
+              >
+                Clear {exportedDone.length} exported
+              </Button>
+            )}
+          </div>
         </div>
       )}
 
